@@ -128,7 +128,8 @@ export const PlayerClockBar: React.FC<PlayerClockBarProps> = ({
               className="truncate text-[13.5px] font-bold"
               style={{ color: theme.textPrimary }}
             >
-              {playerName}
+              <span className="name-full">{playerName}</span>
+              <span className="name-compact">{playerName.startsWith('AI') ? 'AI' : playerName.replace('Người chơi ', '')}</span>
             </span>
             <span
               className="text-xs whitespace-nowrap shrink-0"
@@ -201,7 +202,8 @@ export const PlayerClockBar: React.FC<PlayerClockBarProps> = ({
             border: `1px solid ${clockBorder}`,
             color: clockTextColor,
           }}
-          aria-label={`Đồng hồ ${playerName}`}
+          aria-label={`Đồng hồ $<span className="name-full">{playerName}</span>
+              <span className="name-compact">{playerName.startsWith('AI') ? 'AI' : playerName.replace('Người chơi ', '')}</span>`}
         >
           {isCritical || isFlagged ? (
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

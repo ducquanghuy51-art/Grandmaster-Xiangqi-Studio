@@ -27,6 +27,8 @@ interface TitleScreenProps {
   onGameModeChange: (mode: GameMode) => void;
   onPlayerSideChange: (side: Side) => void;
   onDifficultyChange: (diff: DifficultyLevel) => void;
+  scores: {wins: number; losses: number; draws: number};
+  onResume?: () => void;
   onStartMatch: () => void;
 }
 
@@ -51,7 +53,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onGameModeChange,
   onPlayerSideChange,
   onDifficultyChange,
-  onStartMatch,
+  onStartMatch, scores, onResume,
 }) => {
   // Decorative live board showing Pháo Đầu đối Bình Phong Mã opening
   const preview = useMemo(() => {
@@ -72,7 +74,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-between transition-colors duration-300"
+      className="lobby w-full flex flex-col justify-between transition-colors duration-300"
       style={{
         backgroundColor: theme.appBg,
         color: theme.textPrimary,
@@ -304,8 +306,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
             </div>
 
-            {/* Primary CTA Button */}
-            <div className="pt-1">
+            <p className="text-xs" style={{color:theme.textSecondary}}>Đấu máy · {scores.wins} thắng · {scores.draws} hòa · {scores.losses} thua</p>
+            <div className="flex flex-wrap gap-2 items-center">
+              {onResume && <button onClick={onResume} className="rounded-xl px-5 py-3.5 text-sm font-semibold" style={{background:theme.panelBg,border:'1px solid '+theme.panelBorder}}>Tiếp tục</button>}
               <button
                 type="button"
                 data-start="true"
@@ -317,7 +320,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 }}
               >
                 <Play className="h-4 w-4 fill-current" />
-                Bắt đầu ván đấu
+                {onResume ? "Ván mới" : "Bắt đầu ván đấu"}
               </button>
             </div>
           </div>

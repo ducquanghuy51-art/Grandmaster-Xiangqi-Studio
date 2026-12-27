@@ -174,7 +174,7 @@ export const KnowledgeExplorerCard: React.FC<KnowledgeExplorerCardProps> = ({
       </div>
 
       {/* Tab Body */}
-      <div className="p-3.5 text-xs">
+      <div key={activeTab} className="knowledge-page p-3.5 text-xs">
         {activeTab === 'live' && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">

@@ -651,6 +651,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
                 }
               }}
             >
+              <circle r={31} fill="transparent" />
               <g
                 className={isCheckedKing ? 'animate-check-shake' : undefined}
                 style={{
@@ -808,7 +809,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
               }}
             >
               {/* Generous invisible hit area (>= 48px equivalent) */}
-              <circle cx="0" cy="0" r={24} fill="transparent" />
+              <circle cx="0" cy="0" r={31} fill="transparent" />
               <circle
                 cx="0"
                 cy="0"

@@ -1,80 +1,8 @@
 import React from 'react';
-import { Pause, Play, RotateCcw, Trophy, X } from 'lucide-react';
+import { RotateCcw, Trophy, X } from 'lucide-react';
 import type { GameStatus } from '../engine/types';
 import type { StudioTheme } from '../theme/themes';
 import { FenPgnPanel } from './FenPgnPanel';
-
-interface PauseModalProps {
-  theme: StudioTheme;
-  onResume: () => void;
-  onRestart: () => void;
-}
-
-export const PauseModal: React.FC<PauseModalProps> = ({
-  theme,
-  onResume,
-  onRestart,
-}) => {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(10, 8, 6, 0.72)' }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="pause-modal-title"
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 text-center shadow-2xl space-y-5"
-        style={{
-          backgroundColor: theme.panelBg,
-          border: `1px solid ${theme.panelBorder}`,
-          color: theme.textPrimary,
-        }}
-      >
-        <div
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
-          style={{ backgroundColor: theme.accentSoft, color: theme.accent }}
-        >
-          <Pause className="h-6 w-6" />
-        </div>
-
-        <div className="space-y-1">
-          <h2 id="pause-modal-title" className="font-display text-2xl font-bold">
-            Trận đấu đang tạm dừng
-          </h2>
-          <p className="text-sm" style={{ color: theme.textSecondary }}>
-            Đồng hồ thi đấu đã được giữ nguyên. Nhấn Tiếp tục để trở lại bàn cờ.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          <button
-            type="button"
-            onClick={onResume}
-            className="w-full flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
-            style={{ backgroundColor: theme.accent, color: theme.accentText }}
-          >
-            <Play className="h-4 w-4" />
-            Tiếp tục ván đấu
-          </button>
-          <button
-            type="button"
-            onClick={onRestart}
-            className="w-full flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium whitespace-nowrap cursor-pointer"
-            style={{
-              backgroundColor: theme.panelElevatedBg,
-              color: theme.textPrimary,
-              border: `1px solid ${theme.panelBorder}`,
-            }}
-          >
-            <RotateCcw className="h-4 w-4" />
-            Chơi ván mới
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 interface GameOverModalProps {
   status: GameStatus;

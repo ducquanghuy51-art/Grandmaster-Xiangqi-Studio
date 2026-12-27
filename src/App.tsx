@@ -1,6 +1,10 @@
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { readSession, readScores, sessionKey, scoreKey, type Session } from './engine/session';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Clock,
+  Clock, Home, History, Sparkles,
   Flag,
   Handshake,
   Palette,
@@ -62,7 +66,7 @@ import {
   type KnowledgeTabId,
 } from './components/KnowledgeExplorerCard';
 import { CoachAdviceCard } from './components/CoachAdviceCard';
-import { FenPgnModal, GameOverModal, PauseModal } from './components/StudioModals';
+import { FenPgnModal, GameOverModal } from './components/StudioModals';
 
 type LeftTabId = 'match' | 'style';
 
@@ -86,6 +90,10 @@ const PIECE_MATERIAL_SCORE: Record<Piece['type'], number> = {
 const STORAGE_KEY = 'grandmaster_xiangqi_prefs_v2';
 
 interface SavedPrefs {
+  coachMode: boolean;
+  timeControl: TimeControlConfig;
+  gameMode: GameMode;
+  playerSide: Side;
   themeId: BoardThemeId;
   pieceStyle: PieceDisplayStyle;
   redColors: PieceColorConfig;
@@ -155,13 +163,13 @@ export default function App() {
   const [flipped, setFlipped] = useState<boolean>(false);
 
   // --- Match Configuration ---
-  const [gameMode, setGameMode] = useState<GameMode>('ai');
-  const [playerSide, setPlayerSide] = useState<Side>('r');
+  const [gameMode, setGameMode] = useState<GameMode>(initialPrefs.gameMode ?? 'ai');
+  const [playerSide, setPlayerSide] = useState<Side>(initialPrefs.playerSide ?? 'r');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(
     initialPrefs.difficulty ?? 'grandmaster',
   );
   const [timeControl, setTimeControl] = useState<TimeControlConfig>(
-    TIME_CONTROL_PRESETS[4], // Rapid 15+10 matching reference default
+    initialPrefs.timeControl ?? TIME_CONTROL_PRESETS[4], // Rapid 15+10 matching reference default
   );
   const [customMinutes, setCustomMinutes] = useState<number>(15);
   const [customIncrement, setCustomIncrement] = useState<number>(10);
@@ -191,7 +199,7 @@ export default function App() {
   const lastLowTickSecRef = useRef<number>(-1);
 
   // --- Coach & AI Worker ---
-  const [coachMode, setCoachMode] = useState<boolean>(true);
+  const [coachMode, setCoachMode] = useState<boolean>(initialPrefs.coachMode ?? true);
   const [coachAnalysis, setCoachAnalysis] = useState<AnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isAiThinking, setIsAiThinking] = useState<boolean>(false);
@@ -219,7 +227,7 @@ export default function App() {
         muted,
         volume,
         showCoordinates,
-        showCheckRay,
+        showCheckRay, coachMode, timeControl, gameMode, playerSide,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -235,7 +243,7 @@ export default function App() {
     muted,
     volume,
     showCoordinates,
-    showCheckRay,
+    showCheckRay, coachMode, timeControl, gameMode, playerSide,
   ]);
 
   // Reconstruct board snapshots cleanly up to `viewIndex`
@@ -347,6 +355,114 @@ export default function App() {
   const isGameOver = effectiveStatus.over;
   const isReviewingPast = viewIndex < history.length;
 
+  const [dock, setDock] = useState<'settings' | 'coach' | 'history' | null>(() =>
+    matchMedia('(orientation: landscape) and (min-width: 600px)').matches ? 'coach' : null);
+  const [scores, setScores] = useState(readScores);
+  const [saved, setSaved] = useState(() => {
+    try { return readSession(localStorage.getItem(sessionKey)); } catch { return null; }
+  });
+  const gameId = useRef(String(Date.now()));
+  const session = useRef<Session | null>(null);
+  const snapshot = useMemo(() => ({startFen, history, viewIndex, timeControl, redTimeMs,
+    blackTimeMs, matchElapsedMs, gameMode, playerSide, difficulty, activeEndgameId,
+    flipped, manualEndStatus, id: gameId.current}),
+    [startFen, history, viewIndex, timeControl, redTimeMs, blackTimeMs, matchElapsedMs,
+      gameMode, playerSide, difficulty, activeEndgameId, flipped, manualEndStatus]);
+  if (screen === 'arena') session.current = snapshot;
+  const persist = useCallback(() => {
+    try {
+      if (session.current) localStorage.setItem(sessionKey, JSON.stringify(session.current));
+    } catch { /* Keep the match playable if storage is full. */ }
+  }, []);
+  useEffect(() => {
+    if (screen !== 'arena') return;
+    persist();
+    const id = window.setInterval(persist, 1000);
+    return () => window.clearInterval(id);
+  }, [screen, history, viewIndex, manualEndStatus, isPaused, flipped, difficulty, persist]);
+
+  const home = useCallback(() => {
+    activeSearchIdRef.current = activeAnalyzeIdRef.current = -1;
+    persist();
+    setSaved(session.current);
+    setScreen('title');
+  }, [persist]);
+
+  const resume = () => {
+    if (!saved) return;
+    gameId.current = saved.id;
+    setStartFen(saved.startFen);
+    setHistory(saved.history);
+    setViewIndex(saved.viewIndex);
+    setGameMode(saved.gameMode);
+    setDifficulty(saved.difficulty);
+    setPlayerSide(saved.playerSide);
+    setTimeControl(saved.timeControl);
+    setRedTimeMs(saved.redTimeMs);
+    setBlackTimeMs(saved.blackTimeMs);
+    setMatchElapsedMs(saved.matchElapsedMs);
+    setActiveEndgameId(saved.activeEndgameId);
+    setManualEndStatus(saved.manualEndStatus);
+    setFlipped(saved.flipped);
+    setSelectedSquare(null);
+    setCoachAnalysis(null);
+    setIsPaused(false);
+    setScreen('arena');
+  };
+  useEffect(() => {
+    if (screen !== 'arena' || !isGameOver || !showGameOverModal || isReviewingPast ||
+      scores.last === gameId.current || !effectiveStatus.winner) return;
+    const winner = effectiveStatus.winner;
+    const won = gameMode === 'pvp' || winner === playerSide;
+    if (Capacitor.isNativePlatform()) void Haptics.notification({
+      type: winner === 'draw' ? NotificationType.Warning : won ? NotificationType.Success : NotificationType.Error
+    }).catch(() => {});
+    if (gameMode !== 'ai') return;
+    const key = winner === 'draw' ? 'draws' : won ? 'wins' : 'losses';
+    const next = {...scores, last: gameId.current, [key]: scores[key] + 1};
+    setScores(next);
+    try { localStorage.setItem(scoreKey, JSON.stringify(next)); } catch { /* Storage unavailable */ }
+  }, [screen, isGameOver, showGameOverModal, isReviewingPast, effectiveStatus.winner, gameMode, playerSide, scores]);
+
+  useEffect(() => {
+    if (screen === 'arena' && !isPaused) lastMoveAtRef.current = Date.now();
+  }, [screen, isPaused]);
+
+  useEffect(() => {
+    const background = () => {
+      if (screen !== 'arena') return;
+      persist();
+      activeSearchIdRef.current = activeAnalyzeIdRef.current = -1;
+      if (!isGameOver) setIsPaused(true);
+    };
+    const visibility = () => { if (document.hidden) background(); };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', background);
+    const handles = Capacitor.isNativePlatform() ? [
+      NativeApp.addListener('appStateChange', ({isActive}) => { if (!isActive) background(); }),
+      NativeApp.addListener('backButton', () => {
+        if (screen === 'title') void NativeApp.minimizeApp();
+        else if (showFenPgnModal) setShowFenPgnModal(false);
+        else if (showGameOverModal) setShowGameOverModal(false);
+        else if (dock && matchMedia('(orientation: portrait), (max-width: 599px)').matches) setDock(null);
+        else if (isPaused || isGameOver) home();
+        else background();
+      })
+    ] : [];
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', background);
+      handles.forEach(handle => void handle.then(h => h.remove()));
+    };
+  }, [screen, isGameOver, showGameOverModal, showFenPgnModal, isPaused, dock, home, persist]);
+
+  useEffect(() => {
+    const wide = matchMedia('(orientation: landscape) and (min-width: 600px)');
+    const resize = () => setDock(wide.matches ? 'coach' : null);
+    wide.addEventListener('change', resize);
+    return () => wide.removeEventListener('change', resize);
+  }, []);
+
   // Mirror state to document.body.dataset.state
   useEffect(() => {
     document.body.dataset.state =
@@ -416,6 +532,7 @@ export default function App() {
       };
 
       const nextHistory = [...history.slice(0, viewIndex), newRecord];
+      if (Capacitor.isNativePlatform()) void Haptics.impact({style: ImpactStyle.Light}).catch(() => {});
       setHistory(nextHistory);
       setViewIndex(nextHistory.length);
       setSelectedSquare(null);
@@ -492,7 +609,7 @@ export default function App() {
     gameMode === 'ai' &&
     derivedState.turn !== playerSide &&
     !isGameOver &&
-    !isPaused &&
+    !isPaused && !showFenPgnModal &&
     !isReviewingPast;
 
   // Trigger AI move automatically
@@ -537,7 +654,7 @@ export default function App() {
 
   // Trigger Coach Analysis when Coach Mode is ON inside Arena
   useEffect(() => {
-    if (screen !== 'arena' || !coachMode || isGameOver || isAiTurn || !workerRef.current) {
+    if (isPaused || screen !== 'arena' || !coachMode || isGameOver || isAiTurn || !workerRef.current) {
       setIsAnalyzing(false);
       return;
     }
@@ -561,9 +678,10 @@ export default function App() {
 
     return () => {
       window.clearTimeout(timer);
+      if (activeAnalyzeIdRef.current === id) activeAnalyzeIdRef.current = -1;
     };
   }, [
-    screen,
+    screen, isPaused,
     coachMode,
     derivedState.fen,
     derivedState.board,
@@ -576,16 +694,20 @@ export default function App() {
   const isClockRunning =
     screen === 'arena' &&
     !isGameOver &&
-    !isPaused &&
+    !isPaused && !showFenPgnModal &&
     !isReviewingPast &&
     (history.length > 0 || (gameMode === 'ai' && playerSide === 'b'));
 
   useEffect(() => {
     if (!isClockRunning) return;
 
+    let lastTick = performance.now();
     const interval = window.setInterval(() => {
+      if (document.hidden) return;
       const isUnlimited = timeControl.initialMinutes === 0;
-      const delta = 100;
+      const now = performance.now();
+      const delta = Math.round(now - lastTick);
+      lastTick = now;
 
       if (derivedState.turn === 'r') {
         setRedTimeMs((prev) => {
@@ -637,6 +759,11 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [isClockRunning, derivedState.turn, timeControl.initialMinutes, gameMode, playerSide]);
 
+  const beginSession = useCallback(() => {
+    gameId.current = String(Date.now());
+    if (matchMedia('(orientation: portrait), (max-width: 599px)').matches) setDock(null);
+  }, []);
+
   const resetMatch = useCallback(
     (
       fenToLoad = INITIAL_FEN,
@@ -645,6 +772,7 @@ export default function App() {
     ) => {
       activeSearchIdRef.current = -1;
       setIsAiThinking(false);
+      beginSession();
       setStartFen(fenToLoad);
       setHistory([]);
       setViewIndex(0);
@@ -662,7 +790,7 @@ export default function App() {
       lastMoveAtRef.current = Date.now();
       lastLowTickSecRef.current = -1;
     },
-    [timeControl],
+    [timeControl, beginSession],
   );
 
   const handleStartFromTitle = useCallback(() => {
@@ -684,6 +812,8 @@ export default function App() {
         return;
       }
 
+      if (target?.closest('button,[role="button"]') && (e.key === 'Enter' || e.key === ' ')) return;
+      if (isPaused && e.key.startsWith('Arrow')) return;
       if (screen === 'title') {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -721,7 +851,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, showFenPgnModal, isGameOver, history.length, handleStartFromTitle]);
+  }, [screen, isPaused, showFenPgnModal, isGameOver, history.length, handleStartFromTitle]);
 
   const handleSquareClick = useCallback(
     (row: number, col: number) => {
@@ -847,6 +977,7 @@ export default function App() {
 
     activeSearchIdRef.current = -1;
     setIsAiThinking(false);
+    beginSession();
     setStartFen(INITIAL_FEN);
     setHistory(records);
     setViewIndex(records.length);
@@ -924,6 +1055,7 @@ export default function App() {
 
       activeSearchIdRef.current = -1;
       setIsAiThinking(false);
+      beginSession();
       setStartFen(canonicalFen);
       setHistory(records);
       setViewIndex(records.length);
@@ -943,6 +1075,7 @@ export default function App() {
     if (!imported.ok) return { ok: false, error: imported.error };
     activeSearchIdRef.current = -1;
     setIsAiThinking(false);
+    beginSession();
     setStartFen(imported.data.startFen);
     setHistory(imported.data.records);
     setViewIndex(imported.data.records.length);
@@ -1048,7 +1181,7 @@ export default function App() {
     const colors = side === 'r' ? resolvedRed : resolvedBlack;
     return {
       name: isAi
-        ? `Xiangqi AI (${activeDiffInfo.label})`
+        ? `AI · ${activeDiffInfo.label}`
         : gameMode === 'pvp'
           ? side === 'r'
             ? 'Người chơi Đỏ'
@@ -1094,6 +1227,8 @@ export default function App() {
         onGameModeChange={setGameMode}
         onPlayerSideChange={setPlayerSide}
         onDifficultyChange={setDifficulty}
+        scores={scores}
+        onResume={saved ? resume : undefined}
         onStartMatch={handleStartFromTitle}
       />
     );
@@ -1101,89 +1236,37 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen w-full transition-colors duration-300"
+      className="arena-shell w-full"
       style={{
         backgroundColor: theme.appBg,
         color: theme.textPrimary,
       }}
     >
-      {/* Top Studio Header Bar matching reference image_5b13c910 */}
-      <header
-        className="w-full"
-        style={{ borderBottom: `1px solid ${theme.panelBorder}` }}
-      >
-        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setScreen('title')}
-              className="font-display text-base sm:text-lg font-bold tracking-[0.11em] uppercase truncate cursor-pointer hover:opacity-80 transition-opacity"
-              style={{ color: theme.textPrimary }}
-              title="Quay về Trang chủ"
-            >
-              GRANDMASTER XIANGQI STUDIO
-            </button>
-            <span
-              className="hidden sm:inline text-xs font-medium whitespace-nowrap"
-              style={{ color: theme.textMuted }}
-            >
-              · {theme.name}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setFlipped((f) => !f)}
-              aria-label="Xoay bàn cờ"
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-              style={{
-                backgroundColor: theme.panelBg,
-                color: theme.textPrimary,
-                border: `1px solid ${theme.panelBorder}`,
-              }}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Xoay bàn</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMuted((m) => !m)}
-              aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-              style={{
-                backgroundColor: theme.panelBg,
-                color: theme.textPrimary,
-                border: `1px solid ${theme.panelBorder}`,
-              }}
-            >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{muted ? 'Tắt tiếng' : 'Âm thanh'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => !isGameOver && setIsPaused((p) => !p)}
-              disabled={isGameOver}
-              aria-label={isPaused ? 'Tiếp tục trận đấu' : 'Tạm dừng trận đấu'}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-              style={{
-                backgroundColor: theme.panelBg,
-                color: theme.textPrimary,
-                border: `1px solid ${theme.panelBorder}`,
-              }}
-            >
-              {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{isPaused ? 'Tiếp tục' : 'Tạm dừng'}</span>
-            </button>
-          </div>
-        </div>
+      <header className="match-bar">
+        <strong className="font-display">Grandmaster <span>Xiangqi Studio</span></strong>
+        <nav aria-label="Điều khiển ván cờ">
+          <button aria-label="Xoay bàn" onClick={() => setFlipped(v => !v)}><RefreshCw/><span>Xoay</span></button>
+          <button aria-label="Âm thanh" aria-pressed={!muted} onClick={() => setMuted(v => !v)}>
+            {muted ? <VolumeX/> : <Volume2/>}<span>Loa</span>
+          </button>
+          <button className="pause" disabled={isGameOver}
+            style={{background: isPaused ? theme.accent : theme.panelBg, color: isPaused ? theme.accentText : theme.accent, borderColor: theme.panelBorder}}
+            onClick={() => setIsPaused(v => !v)}>
+            {isPaused ? <Play/> : <Pause/>}{isPaused ? 'Tiếp tục' : 'Dừng'}
+          </button>
+          <button aria-label="Chơi lại" onClick={() => resetMatch(startFen, timeControl, activeEndgameId)}><RotateCcw/><span>Chơi lại</span></button>
+          <button aria-label="Trang chủ" onClick={home}><Home/><span>Trang chủ</span></button>
+        </nav>
       </header>
-
-      {/* Main 3-Column Studio Workspace */}
-      <main className="mx-auto max-w-[1440px] px-3 py-3 sm:px-6 sm:py-4">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[296px_minmax(0,1fr)_336px] lg:items-start">
+      <main className="arena" inert={isPaused} data-dock={dock ?? 'none'}
+        style={{'--surface':theme.panelBg,'--edge':theme.panelBorder,'--accent':theme.accent,'--page':theme.appBg} as React.CSSProperties}>
+        <div className="arena-grid">
+          <nav className="dock-tabs" aria-label="Công cụ">
+            {([['settings',SlidersHorizontal,'Thiết lập'],['coach',Sparkles,'Phân tích'],['history',History,'Biên bản']] as const).map(([id,Icon,label]) =>
+              <button key={id} aria-pressed={dock === id} onClick={() => setDock(v => v === id ? null : id)}>
+                <Icon/>{label}
+              </button>)}
+          </nav>
           {/* LEFT PANEL: 2-Tab Card (Trận đấu | Giao diện & Màu) */}
           <aside
             className="order-2 lg:order-1 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
@@ -1729,7 +1812,7 @@ export default function App() {
               pieceSurfaceColor={bottomMeta.pieceSurfaceColor}
               rightExtra={
                 !isGameOver ? (
-                  <div className="hidden md:flex items-center gap-1">
+                  <div className="match-actions flex items-center gap-1">
                     <button
                       type="button"
                       onClick={handleOfferDraw}
@@ -1780,21 +1863,6 @@ export default function App() {
             className="order-3 flex flex-col gap-3.5"
             aria-label="Phân tích, khai cuộc, tàn cuộc và biên bản"
           >
-            {/* Card 1: Trực tiếp / Khai cuộc / Tàn cuộc */}
-            <KnowledgeExplorerCard
-              theme={theme}
-              activeTab={knowledgeTab}
-              onTabChange={setKnowledgeTab}
-              phaseLabel={derivedState.phaseLabel}
-              phaseTag={derivedState.phaseTag}
-              opening={derivedState.opening}
-              motifs={derivedState.motifs}
-              perpetualWarning={effectiveStatus.perpetualCheckWarning}
-              activeEndgameId={activeEndgameId}
-              onLoadOpening={handleLoadOpening}
-              onSelectEndgame={handleSelectEndgame}
-            />
-
             {/* Card 2: Gợi ý Đại Kiện Tướng (Coach Mode) */}
             <CoachAdviceCard
               theme={theme}
@@ -1808,6 +1876,21 @@ export default function App() {
               disabled={isGameOver || isAiTurn}
               onToggleCoach={setCoachMode}
               onRefreshAnalysis={handleRefreshAnalysis}
+            />
+
+            {/* Card 1: Trực tiếp / Khai cuộc / Tàn cuộc */}
+            <KnowledgeExplorerCard
+              theme={theme}
+              activeTab={knowledgeTab}
+              onTabChange={setKnowledgeTab}
+              phaseLabel={derivedState.phaseLabel}
+              phaseTag={derivedState.phaseTag}
+              opening={derivedState.opening}
+              motifs={derivedState.motifs}
+              perpetualWarning={effectiveStatus.perpetualCheckWarning}
+              activeEndgameId={activeEndgameId}
+              onLoadOpening={handleLoadOpening}
+              onSelectEndgame={handleSelectEndgame}
             />
 
             {/* Card 3: Biên bản (N) + Đi lại + FEN/PGN + 4-Button Navigation */}
@@ -1824,14 +1907,6 @@ export default function App() {
       </main>
 
       {/* Modals */}
-      {isPaused && !isGameOver && (
-        <PauseModal
-          theme={theme}
-          onResume={() => setIsPaused(false)}
-          onRestart={() => resetMatch(INITIAL_FEN, timeControl, null)}
-        />
-      )}
-
       {showGameOverModal && isGameOver && (
         <GameOverModal
           status={effectiveStatus}
