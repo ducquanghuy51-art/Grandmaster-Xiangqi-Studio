@@ -61,3 +61,11 @@ cd android
 APK ở `android/app/build/outputs/apk/debug/app-debug.apk`. AAB chưa ký ở `android/app/build/outputs/bundle/release/app-release.aab`. Từ thư mục gốc, cài trên thiết bị đã cho phép gỡ lỗi bằng `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 
 Ứng dụng dùng ID `com.ducquanghuy51.grandmasterxiangqistudio`, phiên bản 1.0.0 (1), Android API 24 trở lên. Dùng Android System WebView cập nhật để hỗ trợ các tính năng CSS và Web Worker của game.
+
+## Giao diện ván đấu
+
+Hai dòng ứng dụng Grandmaster Chess Studio và Grandmaster Xiangqi Studio dùng cùng cấu trúc giao diện ván đấu. Thanh trên có Xoay, Loa, Dừng/Tiếp tục, Chơi lại và Trang chủ. Bên cạnh bàn là ba bảng Thiết lập, Phân tích và Biên bản. Ở màn hình dọc hoặc chiều rộng nhỏ, bảng công cụ mở phía trên thanh tab và cuộn riêng.
+
+Các tệp `src/components/StudioShell.tsx`, `src/studio-shell.css`, `src/components/StudioHistory.tsx` và `src/components/StudioHistory.css` giữ bố cục và thành phần chung. Các bộ chuyển đổi trong `MoveHistoryPanel.tsx` cung cấp ký hiệu nước đi và thao tác riêng cho từng loại cờ. Màu sắc lấy từ chủ đề của từng ứng dụng. Khi sửa thành phần chung, cập nhật cùng thay đổi ở cả hai repository.
+
+Sau khi sửa giao diện, chạy `npm run lint`, `npm test` và `npm run android:sync`. Kiểm tra ba bảng, nút tạm dừng và thao tác xem lại nước đi ở cả hai hướng màn hình.

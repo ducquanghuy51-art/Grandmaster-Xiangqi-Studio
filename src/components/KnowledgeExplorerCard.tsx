@@ -107,7 +107,7 @@ export const KnowledgeExplorerCard: React.FC<KnowledgeExplorerCardProps> = ({
 
   return (
     <section
-      className="rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+      className="gm-library-card rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
       style={{
         backgroundColor: theme.panelBg,
         border: `1px solid ${theme.panelBorder}`,
@@ -153,7 +153,7 @@ export const KnowledgeExplorerCard: React.FC<KnowledgeExplorerCardProps> = ({
           }}
         >
           <BookOpen className="h-3 w-3 shrink-0" />
-          <span>Khai cuộc ({OPENING_CATALOG.length})</span>
+          <span>Khai cuộc</span>
         </button>
 
         <button
@@ -169,7 +169,7 @@ export const KnowledgeExplorerCard: React.FC<KnowledgeExplorerCardProps> = ({
           }}
         >
           <Flag className="h-3 w-3 shrink-0" />
-          <span>Tàn cuộc ({ENDGAME_PRESETS.length})</span>
+          <span>Tàn cuộc</span>
         </button>
       </div>
 

@@ -1,5 +1,5 @@
+import { StudioHintHeader } from './StudioShell';
 import React from 'react';
-import { Compass, RefreshCw } from 'lucide-react';
 import type { AnalysisResult, Side, TacticalMotif } from '../engine/types';
 import type { StudioTheme } from '../theme/themes';
 
@@ -71,7 +71,7 @@ export const CoachAdviceCard: React.FC<CoachAdviceCardProps> = ({
 
   return (
     <section
-      className="rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-2.5"
+      className="gm-hint-card rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] space-y-2.5"
       style={{
         backgroundColor: theme.panelBg,
         border: `1px solid ${theme.panelBorder}`,
@@ -79,51 +79,8 @@ export const CoachAdviceCard: React.FC<CoachAdviceCardProps> = ({
       data-testid="coach-advice-card"
       aria-label="Gợi ý Đại Kiện Tướng"
     >
-      {/* Header Row: Compass + Title | Refresh button + Toggle Switch */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: theme.textPrimary }}>
-          <Compass className="h-4 w-4 shrink-0" style={{ color: theme.accent }} />
-          <span>Gợi ý Đại Kiện Tướng</span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onRefreshAnalysis}
-            disabled={disabled}
-            aria-label="Phân tích lại nước đi tối ưu"
-            title="Phân tích lại"
-            className="flex h-7 w-7 items-center justify-center rounded-lg cursor-pointer disabled:opacity-40 transition-colors"
-            style={{
-              backgroundColor: theme.panelElevatedBg,
-              color: theme.textSecondary,
-              border: `1px solid ${theme.panelBorder}`,
-            }}
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isAnalyzing ? 'animate-spin' : ''}`} />
-          </button>
-
-          {/* Pill Toggle Switch */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={coachMode}
-            aria-label="Bật chế độ Huấn luyện (Coach Mode)"
-            onClick={() => onToggleCoach(!coachMode)}
-            className="relative inline-flex h-6 w-10 items-center rounded-full transition-colors cursor-pointer"
-            style={{
-              backgroundColor: coachMode ? theme.accent : theme.panelBorder,
-            }}
-          >
-            <span
-              className="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-              style={{
-                transform: coachMode ? 'translateX(20px)' : 'translateX(4px)',
-              }}
-            />
-          </button>
-        </div>
-      </div>
+      <StudioHintHeader title="Gợi ý Đại Kiện Tướng" enabled={coachMode} busy={isAnalyzing} disabled={disabled}
+        onToggle={() => onToggleCoach(!coachMode)} onRefresh={onRefreshAnalysis} />
 
       {/* Recessed Inner Advice Box */}
       <div

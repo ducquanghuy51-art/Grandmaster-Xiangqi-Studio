@@ -1,3 +1,4 @@
+import { StudioHeader, StudioShell } from './components/StudioShell';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
@@ -1234,6 +1235,8 @@ export default function App() {
     );
   }
 
+  const shellTheme = { surface: theme.panelBg, border: theme.panelBorder, accent: theme.accent, ink: theme.accentText, text: theme.textPrimary, page: theme.appBg };
+
   return (
     <div
       className="arena-shell w-full"
@@ -1242,33 +1245,11 @@ export default function App() {
         color: theme.textPrimary,
       }}
     >
-      <header className="match-bar">
-        <strong className="font-display">Grandmaster <span>Xiangqi Studio</span></strong>
-        <nav aria-label="Điều khiển ván cờ">
-          <button aria-label="Xoay bàn" onClick={() => setFlipped(v => !v)}><RefreshCw/><span>Xoay</span></button>
-          <button aria-label="Âm thanh" aria-pressed={!muted} onClick={() => setMuted(v => !v)}>
-            {muted ? <VolumeX/> : <Volume2/>}<span>Loa</span>
-          </button>
-          <button className="pause" disabled={isGameOver}
-            style={{background: isPaused ? theme.accent : theme.panelBg, color: isPaused ? theme.accentText : theme.accent, borderColor: theme.panelBorder}}
-            onClick={() => setIsPaused(v => !v)}>
-            {isPaused ? <Play/> : <Pause/>}{isPaused ? 'Tiếp tục' : 'Dừng'}
-          </button>
-          <button aria-label="Chơi lại" onClick={() => resetMatch(startFen, timeControl, activeEndgameId)}><RotateCcw/><span>Chơi lại</span></button>
-          <button aria-label="Trang chủ" onClick={home}><Home/><span>Trang chủ</span></button>
-        </nav>
-      </header>
-      <main className="arena" inert={isPaused} data-dock={dock ?? 'none'}
-        style={{'--surface':theme.panelBg,'--edge':theme.panelBorder,'--accent':theme.accent,'--page':theme.appBg} as React.CSSProperties}>
-        <div className="arena-grid">
-          <nav className="dock-tabs" aria-label="Công cụ">
-            {([['settings',SlidersHorizontal,'Thiết lập'],['coach',Sparkles,'Phân tích'],['history',History,'Biên bản']] as const).map(([id,Icon,label]) =>
-              <button key={id} aria-pressed={dock === id} onClick={() => setDock(v => v === id ? null : id)}>
-                <Icon/>{label}
-              </button>)}
-          </nav>
-          {/* LEFT PANEL: 2-Tab Card (Trận đấu | Giao diện & Màu) */}
-          <aside
+      <StudioHeader name="Xiangqi" theme={shellTheme} paused={isPaused} finished={isGameOver} sound={!muted}
+        onFlip={() => setFlipped(v => !v)} onSound={() => setMuted(v => !v)} onPause={() => setIsPaused(v => !v)}
+        onRestart={() => resetMatch(startFen, timeControl, activeEndgameId)} onHome={home} />
+      <StudioShell theme={shellTheme} panel={dock} onPanelChange={setDock} paused={isPaused} boardClass="gm-xiangqi"
+        settings={<aside
             className="order-2 lg:order-1 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
             style={{
               backgroundColor: theme.panelBg,
@@ -1737,10 +1718,8 @@ export default function App() {
                 />
               )}
             </div>
-          </aside>
-
-          {/* CENTER ARENA: Top Player Bar + EvalBar & Xiangqi Board + Bottom Player Bar */}
-          <section className="order-1 lg:order-2 flex flex-col gap-2.5 min-w-0">
+          </aside>}
+        board={<div className="gm-board-content">
             <PlayerClockBar
               side={topSide}
               playerName={topMeta.name}
@@ -1856,15 +1835,8 @@ export default function App() {
                 )
               }
             />
-          </section>
-
-          {/* RIGHT COLUMN: 3 Distinct Stacked Cards matching reference screenshots */}
-          <aside
-            className="order-3 flex flex-col gap-3.5"
-            aria-label="Phân tích, khai cuộc, tàn cuộc và biên bản"
-          >
-            {/* Card 2: Gợi ý Đại Kiện Tướng (Coach Mode) */}
-            <CoachAdviceCard
+          </div>}
+        analysis={<div className="gm-stack"><CoachAdviceCard
               theme={theme}
               coachMode={coachMode}
               isAnalyzing={isAnalyzing}
@@ -1877,9 +1849,7 @@ export default function App() {
               onToggleCoach={setCoachMode}
               onRefreshAnalysis={handleRefreshAnalysis}
             />
-
-            {/* Card 1: Trực tiếp / Khai cuộc / Tàn cuộc */}
-            <KnowledgeExplorerCard
+<KnowledgeExplorerCard
               theme={theme}
               activeTab={knowledgeTab}
               onTabChange={setKnowledgeTab}
@@ -1891,20 +1861,15 @@ export default function App() {
               activeEndgameId={activeEndgameId}
               onLoadOpening={handleLoadOpening}
               onSelectEndgame={handleSelectEndgame}
-            />
-
-            {/* Card 3: Biên bản (N) + Đi lại + FEN/PGN + 4-Button Navigation */}
-            <MoveHistoryPanel
+            /></div>}
+        history={<MoveHistoryPanel
               history={history}
               viewIndex={viewIndex}
               theme={theme}
               onJumpTo={handleJumpTo}
               onUndoFullTurn={handleUndoFullTurn}
               onOpenFenPgn={() => setShowFenPgnModal(true)}
-            />
-          </aside>
-        </div>
-      </main>
+            />} />
 
       {/* Modals */}
       {showGameOverModal && isGameOver && (
