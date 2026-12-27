@@ -1,5 +1,6 @@
+import { StudioSetup, StudioStartActions, StudioRecordSummary } from './StudioUI';
+import { studioColors } from '../studioColors';
 import React, { useMemo } from 'react';
-import { Play } from 'lucide-react';
 import type { DifficultyLevel, GameMode, Move, Side } from '../engine/types';
 import { INITIAL_FEN, applyMove, parseFen } from '../engine/xiangqi';
 import { iccsToMove } from '../engine/notation';
@@ -141,188 +142,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               Đấu trường Cờ Tướng chuẩn giải đấu tích hợp trí tuệ nhân tạo Đại Kiện Tướng, nhận diện khai cuộc kinh điển &amp; tàn cuộc sát pháp, phân tích chiến thuật thời gian thực và xưởng tùy biến bàn cờ toàn phổ màu.
             </p>
 
-            {/* Board Theme Selector (4 cards with 3 swatches) */}
-            <div className="space-y-2">
-              <div
-                className="text-xs font-medium"
-                style={{ color: theme.textSecondary }}
-              >
-                Phong cách bàn cờ
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {THEME_ORDER.map((id) => {
-                  const t = STUDIO_THEMES[id];
-                  const active = themeId === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => onThemeChange(id)}
-                      className="rounded-xl p-2.5 text-left transition-all cursor-pointer"
-                      style={{
-                        backgroundColor: active ? theme.accentSoft : theme.panelBg,
-                        border: `1.5px solid ${active ? theme.accent : theme.panelBorder}`,
-                        color: theme.textPrimary,
-                      }}
-                    >
-                      <div className="flex items-center gap-1.5 mb-2">
-                        {t.swatches.map((hex, idx) => (
-                          <span
-                            key={idx}
-                            className="h-3.5 w-3.5 rounded-[4px]"
-                            style={{
-                              backgroundColor: hex,
-                              border: '1px solid rgba(0,0,0,0.14)',
-                            }}
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </div>
-                      <div className="text-xs font-semibold leading-tight truncate">
-                        {t.shortName}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Mode & Side Segmented Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <div
-                  className="text-xs font-medium"
-                  style={{ color: theme.textSecondary }}
-                >
-                  Chế độ đấu
-                </div>
-                <div
-                  className="grid grid-cols-2 gap-1 p-1 rounded-xl"
-                  style={{
-                    backgroundColor: theme.panelBg,
-                    border: `1px solid ${theme.panelBorder}`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onGameModeChange('ai')}
-                    className="rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    style={{
-                      backgroundColor: gameMode === 'ai' ? theme.accent : 'transparent',
-                      color: gameMode === 'ai' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    Đấu AI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onGameModeChange('pvp')}
-                    className="rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    style={{
-                      backgroundColor: gameMode === 'pvp' ? theme.accent : 'transparent',
-                      color: gameMode === 'pvp' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    2 Người
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div
-                  className="text-xs font-medium"
-                  style={{ color: theme.textSecondary }}
-                >
-                  Cầm quân
-                </div>
-                <div
-                  className="grid grid-cols-2 gap-1 p-1 rounded-xl"
-                  style={{
-                    backgroundColor: theme.panelBg,
-                    border: `1px solid ${theme.panelBorder}`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onPlayerSideChange('r')}
-                    className="rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    style={{
-                      backgroundColor: playerSide === 'r' ? theme.accent : 'transparent',
-                      color: playerSide === 'r' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    Đỏ (Tiên)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onPlayerSideChange('b')}
-                    className="rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                    style={{
-                      backgroundColor: playerSide === 'b' ? theme.accent : 'transparent',
-                      color: playerSide === 'b' ? theme.accentText : theme.textSecondary,
-                    }}
-                  >
-                    Đen (Hậu)
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* AI Difficulty Row (4 Horizontal Cards) */}
-            <div className="space-y-1.5">
-              <div
-                className="text-xs font-medium"
-                style={{ color: theme.textSecondary }}
-              >
-                Cấp độ AI
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {DIFFICULTY_CARDS.map((card) => {
-                  const active = difficulty === card.id;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => onDifficultyChange(card.id)}
-                      className="rounded-xl px-3 py-2 text-left transition-all cursor-pointer"
-                      style={{
-                        backgroundColor: active ? theme.accentSoft : theme.panelBg,
-                        border: `1.5px solid ${active ? theme.accent : theme.panelBorder}`,
-                        color: theme.textPrimary,
-                      }}
-                    >
-                      <div className="text-xs font-semibold leading-tight whitespace-nowrap">
-                        {card.label}
-                      </div>
-                      <div
-                        className="mt-0.5 font-mono-num text-[11px]"
-                        style={{ color: theme.textMuted }}
-                      >
-                        {card.elo}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <p className="text-xs" style={{color:theme.textSecondary}}>Đấu máy · {scores.wins} thắng · {scores.draws} hòa · {scores.losses} thua</p>
-            <div className="flex flex-wrap gap-2 items-center">
-              {onResume && <button onClick={onResume} className="rounded-xl px-5 py-3.5 text-sm font-semibold" style={{background:theme.panelBg,border:'1px solid '+theme.panelBorder}}>Tiếp tục</button>}
-              <button
-                type="button"
-                data-start="true"
-                onClick={onStartMatch}
-                className="inline-flex items-center justify-center gap-2.5 rounded-xl px-7 py-3.5 text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
-                style={{
-                  backgroundColor: theme.accent,
-                  color: theme.accentText,
-                }}
-              >
-                <Play className="h-4 w-4 fill-current" />
-                {onResume ? "Ván mới" : "Bắt đầu ván đấu"}
-              </button>
-            </div>
+            <StudioSetup<BoardThemeId, Side, DifficultyLevel> colors={studioColors(theme)}
+              themes={THEME_ORDER.map(id => ({ id, label: STUDIO_THEMES[id].shortName, swatches: STUDIO_THEMES[id].swatches }))}
+              themeId={themeId} onTheme={onThemeChange} mode={gameMode} onMode={onGameModeChange}
+              sides={[{ id: 'r', label: 'Đỏ (Tiên)' }, { id: 'b', label: 'Đen (Hậu)' }]}
+              side={playerSide} onSide={onPlayerSideChange}
+              difficulties={DIFFICULTY_CARDS.map(c => ({ id: c.id, label: c.label, detail: c.elo }))}
+              difficulty={difficulty} onDifficulty={onDifficultyChange} />
+            <StudioRecordSummary colors={studioColors(theme)} wins={scores.wins} draws={scores.draws} losses={scores.losses} />
+            <StudioStartActions colors={studioColors(theme)} onResume={onResume} onNew={onStartMatch} />
           </div>
 
           {/* Right Column: Live Decorative Board Preview */}

@@ -69,3 +69,9 @@ Hai dòng ứng dụng Grandmaster Chess Studio và Grandmaster Xiangqi Studio d
 Các tệp `src/components/StudioShell.tsx`, `src/studio-shell.css`, `src/components/StudioHistory.tsx` và `src/components/StudioHistory.css` giữ bố cục và thành phần chung. Các bộ chuyển đổi trong `MoveHistoryPanel.tsx` cung cấp ký hiệu nước đi và thao tác riêng cho từng loại cờ. Màu sắc lấy từ chủ đề của từng ứng dụng. Khi sửa thành phần chung, cập nhật cùng thay đổi ở cả hai repository.
 
 Sau khi sửa giao diện, chạy `npm run lint`, `npm test` và `npm run android:sync`. Kiểm tra ba bảng, nút tạm dừng và thao tác xem lại nước đi ở cả hai hướng màn hình.
+
+### Thành phần giao diện dùng chung
+
+Thông tin người chơi, đồng hồ, nút Tiếp tục/Ván mới, nhóm chọn phong cách, chế độ, bên cầm quân, cấp độ và tóm tắt thành tích dùng chung `src/components/StudioUI.tsx` và `StudioUI.css`. `src/studioColors.ts` ánh xạ màu của từng trò. Các thành phần người chơi chuyển đổi quân cờ và thời gian theo luật riêng của trò chơi.
+
+Hai repository giữ bản sao giống nhau của `StudioUI.tsx` và `StudioUI.css`. Khi sửa giao diện chung, cập nhật cả hai và chạy `npm run lint`, `npm test`, `npm run android:sync`.
